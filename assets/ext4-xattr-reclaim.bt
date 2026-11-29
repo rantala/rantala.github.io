@@ -1,0 +1,73 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Tommi Rantala <tt.rantala@gmail.com>
+
+// Follow the xattr block cache used by the benchmark's getfattr process.
+kprobe:mb_cache_entry_create
+/pid == cpid && comm == "getfattr"/
+{
+  $cache = (struct mb_cache *)arg0;
+  $entries = (uint64)$cache->c_entry_count;
+  $limit = (uint64)$cache->c_max_entries;
+  if (@target == 0) {
+    @target = (uint64)arg0;
+    @start_ns = nsecs;
+    @initial_entries = $entries;
+    @background_threshold = $limit;
+    @synchronous_threshold = 2 * $limit;
+    printf("Reclaim sources: 0=synchronous 1=background 2=memory-pressure\n");
+  }
+  if ((uint64)arg0 == @target) {
+    @insert_attempts = count();
+    @peak_entries_before_insert = max($entries);
+    if ($entries >= $limit && @hit_threshold == 0) {
+      @hit_threshold = 1;
+      printf("background_threshold elapsed_us=%llu entries=%llu\n",
+             (nsecs - @start_ns) / 1000, $entries);
+    }
+  }
+}
+
+// Workers and VM reclaim can run outside getfattr's PID.
+kprobe:mb_cache_shrink_worker /@target/
+{
+  @source[tid] = 1;
+}
+
+kprobe:mb_cache_scan /@target/
+{
+  @source[tid] = 2;
+}
+
+kretprobe:mb_cache_shrink_worker,kretprobe:mb_cache_scan
+/@source[tid]/
+{
+  delete(@source[tid]);
+}
+
+kprobe:mb_cache_shrink
+/@target && (uint64)arg0 == @target/
+{
+  $cache = (struct mb_cache *)arg0;
+  $source = @source[tid];
+  @reclaim[tid] = (nsecs, $source, (uint64)$cache->c_entry_count, (uint64)arg1);
+  @reclaim_calls[$source] = count();
+}
+
+kretprobe:mb_cache_shrink /@reclaim[tid].0/
+{
+  $event = @reclaim[tid];
+  $evicted = (uint64)retval;
+  @reclaimed_entries[$event.1] = sum($evicted);
+  printf("reclaim start_us=%llu source=%d entries_before=%llu budget=%llu evicted=%llu\n",
+         ($event.0 - @start_ns) / 1000, $event.1, $event.2, $event.3, $evicted);
+  delete(@reclaim[tid]);
+}
+
+END
+{
+  clear(@target);
+  clear(@start_ns);
+  clear(@hit_threshold);
+  clear(@source);
+  clear(@reclaim);
+}

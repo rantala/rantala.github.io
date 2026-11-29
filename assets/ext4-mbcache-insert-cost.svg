@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 448" role="img" aria-labelledby="title description">
+  <title id="title">The cost of one mbcache insert: regular vs pathological</title>
+  <desc id="description">mb_cache_entry_create() compares a new entry against every entry in its bucket before adding it at the head. With 16,000 unique blocks spread over 1,024 buckets, each bucket ends up with about 16 entries, an insert scans about 8 entries on average, and 16,000 inserts cost about 125,000 comparisons. With 16,000 separate blocks that share hash H, every block goes to one bucket: inserting block 16499 scans all 15,999 earlier entries, an insert scans about 8,000 entries on average, and 16,000 inserts cost about 128 million comparisons, 1,024 times as many.</desc>
+
+  <defs>
+    <linearGradient id="background" x2="1" y2="1">
+      <stop stop-color="#162338"/>
+      <stop offset="1" stop-color="#0b1220"/>
+    </linearGradient>
+    <linearGradient id="unique-panel">
+      <stop stop-color="#152841"/>
+      <stop offset="1" stop-color="#142034"/>
+    </linearGradient>
+    <linearGradient id="colliding-panel">
+      <stop stop-color="#302235"/>
+      <stop offset="1" stop-color="#142034"/>
+    </linearGradient>
+    <marker id="arrow-blue" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+      <path d="M 0 0 L 8 4 L 0 8 Z" fill="#8bb9ff"/>
+    </marker>
+    <marker id="arrow-rose" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+      <path d="M 0 0 L 8 4 L 0 8 Z" fill="#ff9f9e"/>
+    </marker>
+    <rect id="new-tile" width="112" height="32" rx="7"/>
+    <rect id="head-tile" width="124" height="32" rx="7"/>
+    <rect id="node" width="84" height="32" rx="7"/>
+  </defs>
+
+  <style>
+    text { font-family: Inter, system-ui, sans-serif; fill: #f0f5ff; }
+    .figure-title { font-size: 26px; font-weight: 750; }
+    .subtitle { font-size: 13.5px; fill: #c3d0e1; }
+    .case-title { font-size: 20px; font-weight: 720; }
+    .explanation { font-size: 14px; fill: #c3d0e1; }
+    .detail { font-size: 12px; fill: #c3d0e1; }
+    .footer { font-size: 13px; fill: #a9bcd6; }
+    .mono { font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 12px; }
+    .small-mono { font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 11px; fill: #c3d0e1; }
+    .mid { text-anchor: middle; }
+    .end { text-anchor: end; }
+    .count { font-size: 24px; font-weight: 750; text-anchor: end; }
+    .accent-blue { fill: #8bb9ff; }
+    .accent-rose { fill: #ff9f9e; }
+    .head { fill: #101b2d; stroke: #435571; }
+    .blue-node { fill: #1d3554; stroke: #526f9a; }
+    .rose-node { fill: #3a293c; stroke: #8c5867; }
+    .new { stroke-dasharray: 4 3; stroke-width: 1.5; }
+    .wire { fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .blue-wire { stroke: #8bb9ff; }
+    .rose-wire { stroke: #ff9f9e; }
+    .bracket { fill: none; stroke-width: 1.4; }
+  </style>
+
+  <rect x=".5" y=".5" width="919" height="447" rx="22" fill="url(#background)" stroke="#3b4a65"/>
+  <text x="36" y="46" class="figure-title">The cost of one insert</text>
+
+  <!-- regular -->
+  <g transform="translate(0 68)">
+    <rect x="28" width="864" height="170" rx="16" fill="url(#unique-panel)" stroke="#456894"/>
+    <rect x="48" y="18" width="4" height="20" rx="2" class="accent-blue"/>
+    <text x="63" y="35" class="case-title">Regular: hashes spread across buckets</text>
+    <text x="48" y="58" class="explanation">16,000 unique blocks over 1,024 buckets leave about 16 entries in each bucket.</text>
+
+    <use href="#new-tile" x="48" y="102" class="blue-node new"/>
+    <text x="104" y="123" class="mono mid">new: blk 9731</text>
+    <text x="104" y="152" class="detail mid">being inserted</text>
+    <path d="M 164 118 H 200" class="wire blue-wire" marker-end="url(#arrow-blue)"/>
+    <use href="#head-tile" x="206" y="102" class="head"/>
+    <text x="268" y="123" class="mono mid">c_hash[idx(J)]</text>
+    <path d="M 334 118 H 346" class="wire blue-wire" marker-end="url(#arrow-blue)"/>
+    <use href="#node" x="350" y="102" class="blue-node"/>
+    <text x="392" y="123" class="mono mid">blk 8114</text>
+    <path d="M 438 118 H 450" class="wire blue-wire" marker-end="url(#arrow-blue)"/>
+    <use href="#node" x="454" y="102" class="blue-node"/>
+    <text x="496" y="123" class="mono mid">blk 2306</text>
+    <path d="M 542 118 H 556" class="wire blue-wire" marker-end="url(#arrow-blue)"/>
+    <text x="570" y="123" class="mono mid accent-blue">…</text>
+    <path d="M 584 118 H 598" class="wire blue-wire" marker-end="url(#arrow-blue)"/>
+    <use href="#node" x="602" y="102" class="blue-node"/>
+    <text x="644" y="123" class="mono mid">blk 641</text>
+
+    <path d="M 350 96 V 90 H 686 V 96" class="bracket blue-wire"/>
+    <text x="518" y="84" class="small-mono mid">scanned: whole chain, ≈16 entries</text>
+
+    <text x="868" y="96" class="detail end">comparisons per insert (avg.)</text>
+    <text x="868" y="126" class="count accent-blue">≈8</text>
+    <text x="868" y="152" class="detail end">16,000 inserts: ≈125 thousand</text>
+  </g>
+
+  <!-- pathological -->
+  <g transform="translate(0 254)">
+    <rect x="28" width="864" height="170" rx="16" fill="url(#colliding-panel)" stroke="#855e72"/>
+    <rect x="48" y="18" width="4" height="20" rx="2" class="accent-rose"/>
+    <text x="63" y="35" class="case-title">Pathological: separate blocks, same hash H</text>
+    <text x="48" y="58" class="explanation">16,000 separate blocks with hash H all go to one bucket.</text>
+
+    <use href="#new-tile" x="48" y="102" class="rose-node new"/>
+    <text x="104" y="123" class="mono mid">new: blk 16499</text>
+    <text x="104" y="152" class="detail mid">being inserted</text>
+    <path d="M 164 118 H 200" class="wire rose-wire" marker-end="url(#arrow-rose)"/>
+    <use href="#head-tile" x="206" y="102" class="head"/>
+    <text x="268" y="123" class="mono mid">c_hash[idx(H)]</text>
+    <path d="M 334 118 H 346" class="wire rose-wire" marker-end="url(#arrow-rose)"/>
+    <use href="#node" x="350" y="102" class="rose-node"/>
+    <text x="392" y="123" class="mono mid">blk 16498</text>
+    <path d="M 438 118 H 450" class="wire rose-wire" marker-end="url(#arrow-rose)"/>
+    <use href="#node" x="454" y="102" class="rose-node"/>
+    <text x="496" y="123" class="mono mid">blk 16497</text>
+    <path d="M 542 118 H 556" class="wire rose-wire" marker-end="url(#arrow-rose)"/>
+    <text x="570" y="123" class="mono mid accent-rose">…</text>
+    <path d="M 584 118 H 598" class="wire rose-wire" marker-end="url(#arrow-rose)"/>
+    <use href="#node" x="602" y="102" class="rose-node"/>
+    <text x="644" y="123" class="mono mid">blk 500</text>
+
+    <path d="M 350 96 V 90 H 686 V 96" class="bracket rose-wire"/>
+    <text x="518" y="84" class="small-mono mid">scanned: whole chain, 15,999 entries</text>
+
+    <text x="868" y="96" class="detail end">comparisons per insert (avg.)</text>
+    <text x="868" y="126" class="count accent-rose">≈8,000</text>
+    <text x="868" y="152" class="detail end">16,000 inserts: ≈128 million</text>
+  </g>
+
+</svg>

@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 322" role="img" aria-labelledby="title description">
+  <title id="title">Where ext4 stores xattrs</title>
+  <desc id="description">Two 256-byte inodes, A and B. Each has a 128-byte base inode containing i_file_acl at offset 0x68, extra fields up to offset 160, and an in-inode xattr area from offset 160 to 256 holding its own xattrs. Both i_file_acl fields point to the same 4 KiB external block 500, whose ext4_xattr_header records h_refcount = 2 and the block hash. In both areas, entries grow from the start and values from the end. A 128-byte inode ends at offset 128 and has no in-inode xattr space.</desc>
+
+  <defs>
+    <linearGradient id="background" x2="1" y2="1">
+      <stop stop-color="#162338"/>
+      <stop offset="1" stop-color="#0b1220"/>
+    </linearGradient>
+    <marker id="gray-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+      <path d="M 0 0 L 8 4 L 0 8 Z" fill="#7f90a8"/>
+    </marker>
+    <marker id="mint-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+      <path d="M 0 0 L 8 4 L 0 8 Z" fill="#66d9be"/>
+    </marker>
+    <g id="inode">
+      <rect width="300" height="40" rx="6" class="base"/>
+      <text x="12" y="16" class="small-mono">base inode</text>
+      <text x="12" y="33" class="detail">i_mode, i_size, i_block, …</text>
+      <rect x="212" y="4" width="82" height="32" rx="5" class="acl"/>
+      <text x="253" y="25" class="mono mint-text mid">i_file_acl</text>
+      <rect x="300" width="80" height="40" rx="6" class="base"/>
+      <text x="340" y="25" class="small-mono mid">extra</text>
+      <rect x="380" width="300" height="40" rx="6" class="inline"/>
+      <text x="392" y="16" class="small-mono blue-text">in-inode xattrs</text>
+      <rect x="390" y="21" width="46" height="15" rx="3" class="magic"/>
+      <text x="413" y="32" class="tiny-mono mid">magic</text>
+      <rect x="442" y="21" width="40" height="15" rx="3" class="inode-entry"/>
+      <text x="462" y="32" class="tiny-mono mid">entry</text>
+      <rect x="486" y="21" width="40" height="15" rx="3" class="inode-entry"/>
+      <text x="506" y="32" class="tiny-mono mid">entry</text>
+      <rect x="530" y="21" width="58" height="15" rx="3" class="inode-free"/>
+      <text x="559" y="32" class="tiny-mono mid dim-text">free</text>
+      <rect x="592" y="21" width="38" height="15" rx="3" class="inode-value"/>
+      <text x="611" y="32" class="tiny-mono mid">value</text>
+      <rect x="634" y="21" width="38" height="15" rx="3" class="inode-value"/>
+      <text x="653" y="32" class="tiny-mono mid">value</text>
+    </g>
+  </defs>
+
+  <style>
+    text { font-family: Inter, system-ui, sans-serif; fill: #f0f5ff; }
+    .title { font-size: 26px; font-weight: 750; }
+    .heading { font-size: 15px; font-weight: 700; }
+    .detail { font-size: 13px; fill: #c3d0e1; }
+    .note { font-size: 13px; fill: #c3d0e1; }
+    .mono { font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 12px; }
+    .small-mono { font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 11px; fill: #c3d0e1; }
+    .tiny-mono { font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 9.5px; fill: #c3d0e1; }
+    .tick { font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 10.5px; fill: #a9bcd6; }
+    .mid { text-anchor: middle; }
+    .end { text-anchor: end; }
+    .mint-text { fill: #9cebd9; }
+    .blue-text { fill: #a6caff; }
+    .dim-text { fill: #7f90a8; }
+    .base { fill: #152338; stroke: #435571; }
+    .acl { fill: #193a38; stroke: #437e72; }
+    .inline { fill: #1d3554; stroke: #526f9a; }
+    .magic { fill: #152841; stroke: #456894; }
+    .header { fill: #193a38; stroke: #437e72; }
+    .block { fill: #132b2a; stroke: #36685e; }
+    .free { fill: none; stroke: #36685e; stroke-dasharray: 4 3; }
+    .block-entry { fill: #1f4744; stroke: #437e72; }
+    .block-value { fill: #1f4744; stroke: #437e72; }
+    .inode-entry { fill: #152841; stroke: #456894; }
+    .inode-value { fill: #152841; stroke: #456894; }
+    .inode-free { fill: none; stroke: #456894; stroke-dasharray: 3 2; }
+    .grow { fill: none; stroke: #7f90a8; stroke-width: 1.4; stroke-linecap: round; }
+    .wire { fill: none; stroke: #66d9be; stroke-width: 1.8; stroke-linecap: round; }
+    .tick-line { stroke: #7f90a8; stroke-width: 1; }
+  </style>
+
+  <rect x=".5" y=".5" width="819" height="321" rx="22" fill="url(#background)" stroke="#3b4a65"/>
+  <text x="24" y="36" class="title">Where ext4 stores xattrs</text>
+
+  <g transform="translate(0 -20)">
+  <!-- byte offsets for the inode layout -->
+  <text x="24" y="96" class="tick">not to scale</text>
+  <text x="110" y="96" class="tick">0</text>
+  <text x="322" y="96" class="tick mid">0x68</text>
+  <text x="410" y="96" class="tick mid">128</text>
+  <text x="490" y="96" class="tick mid">160</text>
+  <text x="790" y="96" class="tick end">256</text>
+  <path d="M 322 99 V 106 M 410 99 V 106 M 490 99 V 106" class="tick-line"/>
+
+  <!-- inode A -->
+  <text x="24" y="124" class="heading">Inode A</text>
+  <text x="24" y="140" class="small-mono">256 bytes</text>
+  <use href="#inode" x="110" y="106"/>
+
+  <!-- shared external block -->
+  <text x="24" y="210" class="heading">Block 500</text>
+  <text x="24" y="226" class="small-mono">4 KiB</text>
+  <rect x="110" y="190" width="680" height="52" rx="6" class="block"/>
+  <rect x="114" y="194" width="250" height="44" rx="5" class="header"/>
+  <text x="126" y="211" class="small-mono">ext4_xattr_header</text>
+  <text x="126" y="229" class="mono mint-text">h_refcount = 2  h_hash = H</text>
+  <rect x="372" y="198" width="64" height="36" rx="5" class="block-entry"/>
+  <text x="404" y="220" class="small-mono mid">entry 1</text>
+  <rect x="440" y="198" width="64" height="36" rx="5" class="block-entry"/>
+  <text x="472" y="220" class="small-mono mid">entry 2</text>
+  <rect x="512" y="198" width="124" height="36" rx="5" class="free"/>
+  <text x="574" y="220" class="small-mono mid dim-text">free</text>
+  <path d="M 520 216 H 544" class="grow" marker-end="url(#gray-arrow)"/>
+  <path d="M 628 216 H 604" class="grow" marker-end="url(#gray-arrow)"/>
+  <rect x="644" y="198" width="68" height="36" rx="5" class="block-value"/>
+  <text x="678" y="220" class="small-mono mid">value 2</text>
+  <rect x="716" y="198" width="68" height="36" rx="5" class="block-value"/>
+  <text x="750" y="220" class="small-mono mid">value 1</text>
+
+  <!-- inode B -->
+  <text x="24" y="296" class="heading">Inode B</text>
+  <text x="24" y="312" class="small-mono">256 bytes</text>
+  <use href="#inode" x="110" y="278"/>
+
+  <!-- i_file_acl pointers -->
+  <path d="M 363 146 V 184" class="wire" marker-end="url(#mint-arrow)"/>
+  <path d="M 363 278 V 248" class="wire" marker-end="url(#mint-arrow)"/>
+  <text x="374" y="171" class="small-mono mint-text">= 500</text>
+  <text x="374" y="267" class="small-mono mint-text">= 500</text>
+  </g>
+</svg>

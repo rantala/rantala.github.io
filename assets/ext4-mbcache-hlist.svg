@@ -1,0 +1,171 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 424" role="img" aria-labelledby="title description">
+  <title id="title">mbcache in memory: struct mb_cache, hlist_bl buckets, and c_list</title>
+  <desc id="description">struct mb_cache points to an array of 1,024 hlist_bl_head buckets. Bit 0 of each bucket's first pointer is the bucket lock. Bucket H holds separate blocks that share hash H: its first pointer leads to the e_hash_list node of the entry for block 501, whose next pointer leads to the entry for block 500, whose next pointer is NULL. Each node's pprev points back at the pointer that points to it. Separately, every entry is linked through e_list into the cache-wide c_list in insertion order, across buckets: block 500, then block 600 from another bucket, then block 501. Reclaim scans c_list from the front.</desc>
+
+  <defs>
+    <linearGradient id="background" x2="1" y2="1">
+      <stop stop-color="#162338"/>
+      <stop offset="1" stop-color="#0b1220"/>
+    </linearGradient>
+    <marker id="rose-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+      <path d="M 0 0 L 8 4 L 0 8 Z" fill="#ff9f9e"/>
+    </marker>
+    <marker id="blue-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+      <path d="M 0 0 L 8 4 L 0 8 Z" fill="#8bb9ff"/>
+    </marker>
+    <marker id="gray-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+      <path d="M 0 0 L 8 4 L 0 8 Z" fill="#a9bcd6"/>
+    </marker>
+    <rect id="entry" width="176" height="190" rx="9"/>
+    <rect id="row" width="164" height="20" rx="4"/>
+    <rect id="cell" width="176" height="26"/>
+    <rect id="node" width="124" height="40" rx="7"/>
+  </defs>
+
+  <style>
+    text { font-family: Inter, system-ui, sans-serif; fill: #f0f5ff; }
+    .title { font-size: 26px; font-weight: 750; }
+    .heading { font-size: 15px; font-weight: 700; }
+    .detail { font-size: 13.5px; fill: #c3d0e1; }
+    .note { font-size: 12.5px; fill: #c3d0e1; }
+    .label { font-size: 11px; font-weight: 700; letter-spacing: 0.8px; fill: #a9bcd6; }
+    .mono { font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 12px; }
+    .small-mono { font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 11px; fill: #c3d0e1; }
+    .end { text-anchor: end; }
+    .mid { text-anchor: middle; }
+    .rose-text { fill: #ffb9b9; }
+    .blue-text { fill: #a6caff; }
+    .dim-text { fill: #7f90a8; }
+    .struct { fill: #152338; stroke: #435571; }
+    .cell { fill: #101b2d; stroke: #3b4a65; }
+    .rose-cell { fill: #3a293c; stroke: #8c5867; }
+    .rose-entry { fill: #302235; stroke: #855e72; }
+    .rose-row { fill: #4a3048; }
+    .blue-node { fill: #1d3554; stroke: #526f9a; }
+    .gray-row { fill: #1e2d45; }
+    .wire { fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .dashed { stroke-dasharray: 4 3; }
+    .rose-wire { stroke: #ff9f9e; }
+    .blue-wire { stroke: #8bb9ff; }
+    .gray-wire { stroke: #a9bcd6; }
+    .dot { fill: #ff9f9e; }
+    .gray-dot { fill: #a9bcd6; }
+  </style>
+
+  <rect x=".5" y=".5" width="919" height="423" rx="22" fill="url(#background)" stroke="#3b4a65"/>
+  <text x="24" y="36" class="title">mbcache in memory</text>
+
+  <g transform="translate(0 -20)">
+  <!-- struct mb_cache -->
+  <text x="24" y="92" class="label">STRUCT MB_CACHE</text>
+  <rect x="24" y="104" width="236" height="194" rx="9" class="struct"/>
+  <rect x="30" y="113" width="224" height="21" rx="4" class="gray-row"/>
+  <rect x="30" y="201" width="224" height="21" rx="4" class="gray-row"/>
+  <text x="40" y="128" class="mono">c_hash</text>
+  <circle cx="244" cy="124" r="3.5" class="gray-dot"/>
+  <text x="40" y="150" class="mono">c_bucket_bits</text>
+  <text x="248" y="150" class="small-mono end">10</text>
+  <text x="40" y="172" class="mono">c_max_entries</text>
+  <text x="248" y="172" class="small-mono end">16,384</text>
+  <text x="40" y="194" class="mono">c_list_lock</text>
+  <text x="40" y="216" class="mono">c_list</text>
+  <text x="40" y="238" class="mono">c_entry_count</text>
+  <text x="248" y="238" class="small-mono end">N</text>
+  <text x="40" y="260" class="mono">c_shrink</text>
+  <text x="40" y="282" class="mono">c_shrink_work</text>
+
+  <!-- c_hash array -->
+  <text x="300" y="92" class="label">C_HASH[1024] · HLIST_BL_HEAD</text>
+  <use href="#cell" x="300" y="104" class="cell"/>
+  <text x="310" y="121" class="small-mono">[0]</text>
+  <text x="466" y="121" class="small-mono end">first = NULL</text>
+  <use href="#cell" x="300" y="130" class="cell"/>
+  <text x="310" y="147" class="small-mono">[1]</text>
+  <text x="466" y="147" class="small-mono end">first = NULL</text>
+  <use href="#cell" x="300" y="156" class="cell"/>
+  <text x="388" y="173" class="small-mono mid">⋮</text>
+  <use href="#cell" x="300" y="182" class="rose-cell"/>
+  <text x="310" y="199" class="small-mono rose-text">[hash_32(H, 10)]</text>
+  <circle cx="462" cy="190" r="3.5" class="dot"/>
+  <use href="#cell" x="300" y="208" class="cell"/>
+  <text x="388" y="225" class="small-mono mid">⋮</text>
+  <use href="#cell" x="300" y="234" class="cell"/>
+  <text x="310" y="251" class="small-mono">[1023]</text>
+  <text x="466" y="251" class="small-mono end">first = NULL</text>
+
+  <path d="M 248 124 H 276 V 117 H 294" class="wire gray-wire" marker-end="url(#gray-arrow)"/>
+
+  <!-- bucket chain -->
+  <text x="508" y="92" class="label">BUCKET H · SEPARATE BLOCKS, SAME HASH</text>
+
+  <use href="#entry" x="508" y="104" class="rose-entry"/>
+  <text x="520" y="124" class="heading">Block 501</text>
+  <text x="520" y="148" class="small-mono">e_list</text>
+  <use href="#row" x="514" y="154" class="rose-row"/>
+  <text x="520" y="168" class="mono">e_hash_list.next</text>
+  <circle cx="668" cy="164" r="3.5" class="dot"/>
+  <use href="#row" x="514" y="176" class="rose-row"/>
+  <text x="520" y="190" class="mono">e_hash_list.pprev</text>
+  <text x="520" y="214" class="small-mono">e_refcnt</text>
+  <text x="672" y="214" class="small-mono end">1</text>
+  <text x="520" y="236" class="mono rose-text">e_key</text>
+  <text x="672" y="236" class="mono rose-text end">H</text>
+  <text x="520" y="258" class="small-mono">e_flags</text>
+  <text x="672" y="258" class="small-mono end">REUSABLE</text>
+  <text x="520" y="280" class="mono">e_value</text>
+  <text x="672" y="280" class="mono end">501</text>
+
+  <use href="#entry" x="724" y="104" class="rose-entry"/>
+  <text x="736" y="124" class="heading">Block 500</text>
+  <text x="736" y="148" class="small-mono">e_list</text>
+  <use href="#row" x="730" y="154" class="rose-row"/>
+  <text x="736" y="168" class="mono">e_hash_list.next</text>
+  <text x="888" y="168" class="small-mono end">NULL</text>
+  <use href="#row" x="730" y="176" class="rose-row"/>
+  <text x="736" y="190" class="mono">e_hash_list.pprev</text>
+  <text x="736" y="214" class="small-mono">e_refcnt</text>
+  <text x="888" y="214" class="small-mono end">1</text>
+  <text x="736" y="236" class="mono rose-text">e_key</text>
+  <text x="888" y="236" class="mono rose-text end">H</text>
+  <text x="736" y="258" class="small-mono">e_flags</text>
+  <text x="888" y="258" class="small-mono end">REUSABLE</text>
+  <text x="736" y="280" class="mono">e_value</text>
+  <text x="888" y="280" class="mono end">500</text>
+
+  <!-- next pointers (solid) -->
+  <path d="M 466 190 C 488 190 488 164 504 164" class="wire rose-wire" marker-end="url(#rose-arrow)"/>
+  <path d="M 672 164 H 720" class="wire rose-wire" marker-end="url(#rose-arrow)"/>
+  <!-- pprev pointers (dashed) -->
+  <path d="M 514 186 C 496 186 496 200 480 200" class="wire rose-wire dashed" marker-end="url(#rose-arrow)"/>
+  <path d="M 730 186 C 708 186 706 172 692 172" class="wire rose-wire dashed" marker-end="url(#rose-arrow)"/>
+
+
+  <text x="508" y="316" class="note">Solid: <tspan class="small-mono">next</tspan> · Dashed: <tspan class="small-mono">pprev</tspan></text>
+
+  <!-- c_list -->
+  <path d="M 140 298 V 360" class="wire gray-wire"/>
+  <g transform="translate(0 -40)">
+  <text x="160" y="392" class="label">C_LIST · RECLAIM ORDER</text>
+  <use href="#node" x="24" y="404" class="struct"/>
+  <text x="86" y="429" class="mono mid">cache-&gt;c_list</text>
+
+  <use href="#node" x="200" y="404" class="rose-entry"/>
+  <text x="262" y="422" class="mono mid rose-text">500 · e_list</text>
+  <text x="262" y="437" class="small-mono mid">oldest</text>
+  <use href="#node" x="376" y="404" class="blue-node"/>
+  <text x="438" y="422" class="mono mid blue-text">600 · e_list</text>
+  <text x="438" y="437" class="small-mono mid">other bucket</text>
+  <use href="#node" x="552" y="404" class="rose-entry"/>
+  <text x="614" y="422" class="mono mid rose-text">501 · e_list</text>
+  <text x="614" y="437" class="small-mono mid">newest</text>
+
+  <path d="M 148 416 H 196" class="wire gray-wire" marker-end="url(#gray-arrow)"/>
+  <path d="M 196 432 H 152" class="wire gray-wire" marker-end="url(#gray-arrow)"/>
+  <path d="M 324 416 H 372" class="wire gray-wire" marker-end="url(#gray-arrow)"/>
+  <path d="M 372 432 H 328" class="wire gray-wire" marker-end="url(#gray-arrow)"/>
+  <path d="M 500 416 H 548" class="wire gray-wire" marker-end="url(#gray-arrow)"/>
+  <path d="M 548 432 H 504" class="wire gray-wire" marker-end="url(#gray-arrow)"/>
+  <path d="M 676 424 H 700 V 460 H 86 V 448" class="wire gray-wire" marker-end="url(#gray-arrow)"/>
+  </g>
+  </g>
+</svg>

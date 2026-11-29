@@ -1,0 +1,198 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 828" role="img" aria-labelledby="title description">
+  <title id="title">How ext4 xattr blocks fill mbcache</title>
+  <desc id="description">Three layouts for 16,000 files. With full sharing, 16 blocks with the same hash occupy one bucket. Unique blocks with evenly distributed hashes occupy about 16 entries per bucket. Separate blocks with the same hash occupy one bucket with 16,000 entries, so filling the bucket without eviction takes quadratic work.</desc>
+
+  <defs>
+    <linearGradient id="background" x2="1" y2="1">
+      <stop stop-color="#162338"/>
+      <stop offset="1" stop-color="#0b1220"/>
+    </linearGradient>
+    <linearGradient id="shared-panel">
+      <stop stop-color="#132b2a"/>
+      <stop offset="1" stop-color="#142034"/>
+    </linearGradient>
+    <linearGradient id="unique-panel">
+      <stop stop-color="#152841"/>
+      <stop offset="1" stop-color="#142034"/>
+    </linearGradient>
+    <linearGradient id="colliding-panel">
+      <stop stop-color="#302235"/>
+      <stop offset="1" stop-color="#142034"/>
+    </linearGradient>
+    <marker id="arrow-mint" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+      <path d="M 0 0 L 8 4 L 0 8 Z" fill="#66d9be"/>
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+      <path d="M 0 0 L 8 4 L 0 8 Z" fill="#8bb9ff"/>
+    </marker>
+    <marker id="arrow-rose" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+      <path d="M 0 0 L 8 4 L 0 8 Z" fill="#ff9f9e"/>
+    </marker>
+
+    <rect id="file-tile" width="154" height="36" rx="8"/>
+    <rect id="block-tile" width="170" height="36" rx="8"/>
+    <rect id="cache-tile" width="374" height="105" rx="11"/>
+    <g id="short-chain">
+      <path d="M 5 0 H 33 M 73 0 H 102" stroke="#526f9a" stroke-width="1.5"/>
+      <rect x="0" y="-5" width="16" height="10" rx="3"/>
+      <rect x="23" y="-5" width="16" height="10" rx="3"/>
+      <text x="53" y="3" class="chain accent-blue">…</text>
+      <rect x="68" y="-5" width="16" height="10" rx="3"/>
+      <rect x="91" y="-5" width="16" height="10" rx="3"/>
+    </g>
+  </defs>
+
+  <style>
+    text { font-family: Inter, system-ui, sans-serif; fill: #f0f5ff; }
+    .figure-title { font-size: 26px; font-weight: 750; }
+    .subtitle { font-size: 13.5px; fill: #c3d0e1; }
+    .column { font-size: 11px; font-weight: 700; letter-spacing: 0.8px; fill: #a9bcd6; }
+    .case-title { font-size: 22px; font-weight: 720; }
+    .explanation { font-size: 14px; fill: #c3d0e1; }
+    .file { fill: #101b2d; stroke: #435571; }
+    .cache { fill: #101b2d; stroke: #3b4a65; }
+    .node-name { font-size: 14px; font-weight: 650; }
+    .detail { font-size: 12px; fill: #c3d0e1; }
+    .mono { font-family: "DejaVu Sans Mono", Consolas, monospace; }
+    .chain { font-size: 12px; text-anchor: middle; }
+    .count { font-size: 14px; font-weight: 750; text-anchor: end; }
+    .wire { fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .accent-mint { fill: #66d9be; }
+    .accent-blue { fill: #8bb9ff; }
+    .accent-rose { fill: #ff9f9e; }
+    .mint-node { fill: #193a38; stroke: #437e72; }
+    .blue-node { fill: #1d3554; stroke: #526f9a; }
+    .rose-node { fill: #3a293c; stroke: #8c5867; }
+    .mint-wire { stroke: #66d9be; }
+    .blue-wire { stroke: #8bb9ff; }
+    .rose-wire { stroke: #ff9f9e; }
+    .ellipsis { font-size: 18px; font-weight: 700; fill: #7f90a8; text-anchor: middle; }
+  </style>
+
+  <rect x=".5" y=".5" width="919" height="827" rx="22" fill="url(#background)" stroke="#3b4a65"/>
+  <text x="36" y="54" class="figure-title">How ext4 xattr blocks fill mbcache</text>
+  <text x="38" y="83" class="subtitle">16,000 files per case · 1,024 buckets · Before cache eviction</text>
+
+  <path d="M 36 103 H 884" stroke="#3b4a65"/>
+  <text x="48" y="127" class="column">FILE INODES</text>
+  <text x="258" y="127" class="column">EXTERNAL BLOCKS</text>
+  <text x="498" y="127" class="column">MBCACHE BUCKETS</text>
+
+  <g transform="translate(0 144)">
+    <rect x="28" width="864" height="208" rx="16" fill="url(#shared-panel)" stroke="#36685e"/>
+    <rect x="48" y="18" width="4" height="20" rx="2" class="accent-mint"/>
+    <text x="63" y="35" class="case-title">Shared blocks</text>
+    <text x="48" y="58" class="explanation">Identical xattrs share a block until it reaches 1,024 references.</text>
+
+    <use href="#file-tile" x="48" y="72" class="file"/>
+    <text x="125" y="127" class="ellipsis">⋮</text>
+    <use href="#file-tile" x="48" y="133" class="file"/>
+    <text x="61" y="95" class="node-name">Files 1–1,024</text>
+    <text x="61" y="156" class="node-name">Files 15,361–16,000</text>
+
+    <path d="M 207 90 H 249" class="wire mint-wire" marker-end="url(#arrow-mint)"/>
+    <path d="M 207 151 H 249" class="wire mint-wire" marker-end="url(#arrow-mint)"/>
+    <use href="#block-tile" x="258" y="72" class="mint-node"/>
+    <use href="#block-tile" x="258" y="133" class="mint-node"/>
+    <text x="270" y="87" class="node-name">Block 500</text>
+    <text x="270" y="102" class="detail">Hash H · 1,024 references</text>
+    <text x="270" y="148" class="node-name">Block 515</text>
+    <text x="270" y="163" class="detail">Hash H · 640 references</text>
+    <path d="M 434 90 H 446 Q 456 90 460 103 L 464 120 M 434 151 H 446 Q 456 151 460 137 L 464 120" class="wire mint-wire"/>
+    <path d="M 464 120 H 489" class="wire mint-wire" marker-end="url(#arrow-mint)"/>
+
+    <use href="#cache-tile" x="498" y="68" class="cache"/>
+    <text x="511" y="89" class="detail mono">bucket idx(H)</text>
+    <text x="858" y="89" class="count accent-mint">16 entries</text>
+
+    <rect x="511" y="106" width="76" height="26" rx="6" class="mint-node"/>
+    <rect x="660" y="106" width="76" height="26" rx="6" class="mint-node"/>
+    <text x="549" y="123" class="chain mono">blk 515</text>
+    <path d="M 591 119 H 607" class="wire mint-wire" marker-end="url(#arrow-mint)"/>
+    <text x="623" y="123" class="chain accent-mint">…</text>
+    <path d="M 638 119 H 655" class="wire mint-wire" marker-end="url(#arrow-mint)"/>
+    <text x="698" y="123" class="chain mono">blk 500</text>
+    <text x="511" y="161" class="detail">1,023 empty buckets</text>
+
+    <text x="48" y="192" class="explanation">Full sharing needs just 16 blocks, all of which have hash H.</text>
+  </g>
+
+  <g transform="translate(0 368)">
+    <rect x="28" width="864" height="208" rx="16" fill="url(#unique-panel)" stroke="#456894"/>
+    <rect x="48" y="18" width="4" height="20" rx="2" class="accent-blue"/>
+    <text x="63" y="35" class="case-title">Unique blocks, spread across buckets</text>
+    <text x="48" y="58" class="explanation">Each file has its own block. The block hashes are evenly distributed.</text>
+
+    <use href="#file-tile" x="48" y="72" class="file"/>
+    <text x="125" y="127" class="ellipsis">⋮</text>
+    <use href="#file-tile" x="48" y="133" class="file"/>
+    <text x="61" y="95" class="node-name">File 1</text>
+    <text x="61" y="156" class="node-name">File 16,000</text>
+
+    <path d="M 207 90 H 249" class="wire blue-wire" marker-end="url(#arrow-blue)"/>
+    <path d="M 207 151 H 249" class="wire blue-wire" marker-end="url(#arrow-blue)"/>
+    <use href="#block-tile" x="258" y="72" class="blue-node"/>
+    <use href="#block-tile" x="258" y="133" class="blue-node"/>
+    <text x="270" y="87" class="node-name">Block 500</text>
+    <text x="270" y="102" class="detail">Hash H₁ · 1 reference</text>
+    <text x="270" y="148" class="node-name">Block 16499</text>
+    <text x="270" y="163" class="detail">Hash Hₙ · 1 reference</text>
+    <path d="M 434 90 H 489" class="wire blue-wire" marker-end="url(#arrow-blue)"/>
+    <path d="M 434 151 H 489" class="wire blue-wire" marker-end="url(#arrow-blue)"/>
+
+    <use href="#cache-tile" x="498" y="68" class="cache"/>
+    <text x="511" y="95" class="detail mono">bucket idx(H₁)</text>
+    <use href="#short-chain" x="636" y="90" class="accent-blue"/>
+    <text x="858" y="95" class="count accent-blue">≈16 entries</text>
+    <path d="M 511 120 H 858" stroke="#3b4a65" stroke-dasharray="3 5"/>
+    <text x="511" y="156" class="detail mono">bucket idx(Hₙ)</text>
+    <use href="#short-chain" x="636" y="151" class="accent-blue"/>
+    <text x="858" y="156" class="count accent-blue">≈16 entries</text>
+
+    <text x="48" y="192" class="explanation">Each insert scans only the bucket selected by its block’s hash.</text>
+  </g>
+
+  <g transform="translate(0 592)">
+    <rect x="28" width="864" height="208" rx="16" fill="url(#colliding-panel)" stroke="#855e72"/>
+    <rect x="48" y="18" width="4" height="20" rx="2" class="accent-rose"/>
+    <text x="63" y="35" class="case-title">Separate blocks, all with the same hash</text>
+    <text x="48" y="58" class="explanation">Each file has its own block. A common hash H, which can be zero, sends them all to one bucket.</text>
+
+    <use href="#file-tile" x="48" y="72" class="file"/>
+    <text x="125" y="127" class="ellipsis">⋮</text>
+    <use href="#file-tile" x="48" y="133" class="file"/>
+    <text x="61" y="95" class="node-name">File 1</text>
+    <text x="61" y="156" class="node-name">File 16,000</text>
+
+    <path d="M 207 90 H 249" class="wire rose-wire" marker-end="url(#arrow-rose)"/>
+    <path d="M 207 151 H 249" class="wire rose-wire" marker-end="url(#arrow-rose)"/>
+    <use href="#block-tile" x="258" y="72" class="rose-node"/>
+    <use href="#block-tile" x="258" y="133" class="rose-node"/>
+    <text x="270" y="87" class="node-name">Block 500</text>
+    <text x="270" y="102" class="detail">Hash H · 1 reference</text>
+    <text x="270" y="148" class="node-name">Block 16499</text>
+    <text x="270" y="163" class="detail">Hash H · 1 reference</text>
+    <path d="M 434 90 H 446 Q 456 90 460 103 L 464 120 M 434 151 H 446 Q 456 151 460 137 L 464 120" class="wire rose-wire"/>
+    <path d="M 464 120 H 489" class="wire rose-wire" marker-end="url(#arrow-rose)"/>
+
+    <use href="#cache-tile" x="498" y="68" class="cache"/>
+    <text x="511" y="89" class="detail mono">bucket idx(H)</text>
+    <text x="858" y="89" class="count accent-rose">16,000 entries</text>
+
+    <rect x="511" y="106" width="84" height="26" rx="6" class="rose-node"/>
+    <rect x="616" y="106" width="84" height="26" rx="6" class="rose-node"/>
+    <rect x="755" y="106" width="70" height="26" rx="6" class="rose-node"/>
+    <text x="553" y="123" class="chain mono">blk 16499</text>
+    <path d="M 598 119 H 611" class="wire rose-wire" marker-end="url(#arrow-rose)"/>
+    <text x="658" y="123" class="chain mono">blk 16498</text>
+    <path d="M 704 119 H 718" class="wire rose-wire" marker-end="url(#arrow-rose)"/>
+    <text x="727" y="123" class="chain accent-rose">…</text>
+    <path d="M 736 119 H 750" class="wire rose-wire" marker-end="url(#arrow-rose)"/>
+    <text x="790" y="123" class="chain mono">blk 500</text>
+    <text x="511" y="161" class="detail">1,023 empty buckets</text>
+
+    <text x="48" y="192" class="explanation">Inserting N blocks into an empty bucket without eviction scans N(N − 1)/2 entries.</text>
+    <text x="858" y="192" class="count accent-rose">O(N²)</text>
+  </g>
+
+</svg>
