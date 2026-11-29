@@ -5,9 +5,9 @@ date:   2026-02-16 12:00:00 +0200
 description: "Linux Block Layer: Tools, Tracing, and Documentation"
 ---
 
-# Linux Block Layer: Tools, Tracing, and Documentation
-
 This post collects various useful docs and tools related to the Linux block layer.
+
+*Updated 2026-11-29: fixed kernel documentation links and typos, and added notes on `/proc/diskstats` field counts, QEMU `aio=io_uring`, BCC `libbpf-tools` / extra block tools, and `bpftrace` block I/O tools.*
 
 ## Linux Storage Stack Diagram
 
@@ -62,10 +62,13 @@ $ cat /proc/diskstats
   11       0 sr0 49 0 356 27 0 0 0 0 0 35 1 0 0 0 0
 ```
 
-Both files provide the same statistics, see kernel documentation for details:
+Both files provide the same statistics (14 fields on older kernels, 18 fields in
+Linux 4.18+ with discard stats, and 20 fields in Linux 5.5+ with flush stats —
+the example above is from a 4.18–5.4 kernel, while the examples below use all 20
+fields). See kernel documentation for details:
 
 * [Documentation/ABI/testing/procfs-diskstats](https://www.kernel.org/doc/Documentation/ABI/testing/procfs-diskstats)
-* [Documentation/ABI/testing/sysfs-block](https://www.kernel.org/doc/Documentation/ABI/testing/sysfs-block)
+* [Documentation/ABI/stable/sysfs-block](https://www.kernel.org/doc/Documentation/ABI/stable/sysfs-block)
 * [`I/O statistics fields`](https://www.kernel.org/doc/html/latest/admin-guide/iostats.html)
 * [`Block layer statistics in /sys/block/<dev>/stat`](https://www.kernel.org/doc/html/latest/block/stat.html)
 
@@ -127,11 +130,11 @@ flush_msecs      232257
 ## sar, iostat
 
 `sysstat` package contains commonly used admin tools `sar` and `iostat` for
-monitoring disk I/O. Under the hood, the tools are are based on
+monitoring disk I/O. Under the hood, the tools are based on
 `/proc/diskstats`.
 
 Running `sar -d` (use `sar -dp` for pretty-printed device names) shows
-historical summary based on data collected background
+historical summary based on data collected in the background
 (`sysstat-collect.timer`):
 ```
 $ sar -d
@@ -202,13 +205,13 @@ in the `diskstats` script output above:
 |   Writeback | Memory which is actively being written back to the disk. |
 |WritebackTmp | Memory used by FUSE for temporary writeback buffers.     |
 
-Check kernel docs: [Documentation/filesystems/proc.txt](https://www.kernel.org/doc/Documentation/filesystems/proc.txt)
+Check kernel docs: [Documentation/filesystems/proc.rst](https://www.kernel.org/doc/html/latest/filesystems/proc.html)
 
 
 ## QEMU I/O Throttling for VMs
 
 QEMU allows I/O throttling per drive. The throttling settings can be defined in
-the qemu command line, and on-fly via qemu monitor interface. See QEMU
+the qemu command line, and on the fly via qemu monitor interface. See QEMU
 [docs/throttle.txt](https://github.com/qemu/qemu/blob/master/docs/throttle.txt)
 for full details.
 
@@ -217,7 +220,7 @@ The QEMU monitor command for throttling has following syntax:
 block_set_io_throttle device bps bps_rd bps_wr iops iops_rd iops_wr
 ```
 
-The command always requires value for all the parameters, zero can be used for
+The command always requires a value for all parameters, zero can be used for
 default ("unlimited") value.
 
 Example, allow one I/O operation per second (`iops`) on the root drive:
@@ -252,6 +255,8 @@ Links:
 * devconf.cz 2016 slides: [QEMU Disk IO Which performs Better: Native or threads?](https://www.slideshare.net/pradeepkumarsuvce/qemu-disk-io-which-performs-better-native-or-threads)
 * Red Hat Performance Briefs PDF (2016): [Qemu Disk I/O: Which performs better, Native or Threads?](https://access.redhat.com/sites/default/files/attachments/kvm_io_perfbrief.v04.pdf)
 
+*(Note: on modern Linux 5.1+ / QEMU 5.0+, `aio=io_uring` is also available alongside `aio=threads` and `aio=native`.)*
+
 Chapter 8 and 9 from that Red Hat PDF:
 ```
 8 Limitations of Native AIO
@@ -281,7 +286,7 @@ Chapter 8 and 9 from that Red Hat PDF:
   performance of KVM IO. We have a lot more to share.
 ```
 
-#### cache=writeback
+### cache=writeback
 
 Host qemu trace, default `cache=writeback`:
 ```
@@ -294,7 +299,7 @@ Host qemu trace, default `cache=writeback`:
    311.454 ( 0.243 ms): worker/26156 pwritev(fd: 20, vec: 0x5626a1cbd000, vlen: 64, pos_l: 16855203840)    = 262144
 ```
 
-#### cache=writethrough
+### cache=writethrough
 
 Host qemu trace `cache=writethrough`:
 ```
@@ -307,7 +312,7 @@ Host qemu trace `cache=writethrough`:
     27.386 (11.946 ms): qemu-system-x8/465526 fdatasync(fd: 14)                                                     = 0
 ```
 
-#### cache=none
+### cache=none
 
 Host qemu trace `cache=none` (file descriptor is `O_DIRECT`):
 ```
@@ -319,7 +324,7 @@ Host qemu trace `cache=none` (file descriptor is `O_DIRECT`):
     25.010 ( 4.606 ms): qemu-system-x8/7494 pwritev(fd: 20, vec: 0x557dfae7b1e0, vlen: 250, pos_l: 3828613120)    = 1048576
 ```
 
-#### aio=native
+### aio=native
 
 Host qemu trace `aio=native,cache=none`:
 ```
@@ -345,17 +350,24 @@ strace: Process 466669 attached with 48 threads
 
 ## BCC
 
-BCC provides some tools for tracing and summarizing block I/O.
-Can be run in host and guest.
+[BCC](https://github.com/iovisor/bcc) provides tools for tracing and summarizing
+block I/O (both Python tools under `tools/` and CO-RE C binaries under
+`libbpf-tools/` that do not require kernel headers or LLVM at runtime).
+They can be run on both host and guest.
+*(The examples below use Fedora/RHEL paths under `/usr/share/bcc/tools/`; on
+Debian/Ubuntu these tools are typically packaged as `/usr/sbin/*-bpfcc`.)*
 
-| Tool       | Description                                        |
-| ---------- | -------------------------------------------------- |
-| biolatency | Summarize block device I/O latency as a histogram. |
-| biosnoop   | Trace block I/O.                                   |
-| biotop     | Block device (disk) I/O by process.                |
-| biopattern | Identify random/sequential disk access patterns.   |
+| Tool       | Description                                                            |
+| ---------- | ---------------------------------------------------------------------- |
+| biolatency | Summarize block device I/O latency as a histogram.                     |
+| biolatpcts | Measure block device I/O latency percentiles (`tools/`).               |
+| biopattern | Identify random/sequential disk access patterns.                       |
+| biosnoop   | Trace block I/O.                                                       |
+| biostacks  | Show block I/O latency with initiation stack traces (`libbpf-tools/`). |
+| biotop     | Block device (disk) I/O by process.                                    |
+| bitesize   | Summarize block device I/O size as a histogram.                        |
 
-#### biolatency, per disk `-D`:
+### biolatency, per disk `-D`:
 ```
 # /usr/share/bcc/tools/biolatency -T -Q -m -D 1 5
 Tracing block device I/O... Hit Ctrl-C to end.
@@ -382,7 +394,7 @@ disk = b'sda'
 [...]
 ```
 
-#### biolatency, per I/O flags `-F`:
+### biolatency, per I/O flags `-F`:
 ```
 # /usr/share/bcc/tools/biolatency -T -Q -m -F 1 5
 Tracing block device I/O... Hit Ctrl-C to end.
@@ -413,7 +425,7 @@ flags = Sync-Write
 [...]
 ```
 
-#### biosnoop
+### biosnoop
 
 ```
 # /usr/share/bcc/tools/biosnoop -Q
@@ -428,7 +440,7 @@ TIME(s)     COMM           PID    DISK    T SECTOR     BYTES  QUE(ms) LAT(ms)
 ```
 
 
-#### biotop
+### biotop
 
 ```
 # /usr/share/bcc/tools/biotop -C 1 5
@@ -460,6 +472,20 @@ PID    COMM             D MAJ MIN DISK       I/O  Kbytes  AVGms
 18099  qemu-system-x86  W 8   0   sda         33   152.0   0.91
 Detaching...
 ```
+
+
+## bpftrace
+
+[bpftrace](https://github.com/bpftrace/bpftrace/tree/master/tools) also ships
+ready-to-run block I/O tracing scripts:
+
+| Tool              | Description                                                      |
+| ----------------- | ---------------------------------------------------------------- |
+| `biolatency.bt`   | Summarize block I/O latency as a histogram (using tracepoints).  |
+| `biolatency-kp.bt`| Summarize block I/O latency as a histogram (using kprobes).      |
+| `biosnoop.bt`     | Trace block I/O with latency per request.                        |
+| `biostacks.bt`    | Show block I/O latency with initiation stack traces.             |
+| `bitesize.bt`     | Summarize block I/O size distribution per process.               |
 
 
 ## block layer static tracepoints
@@ -495,7 +521,7 @@ Summary of available block layer tracepoints (2026-02-16):
 | blkdev_zone_mgmt                   | Execute a zone management operation on a range of zones.|
 | blk_zone_append_update_request_bio | Update bio sector after zone append.                    |
 | blk_zone_wplug_bio                 | Zone write plugging plug and unplug events.             |
-| disk_zone_wplug_add_bio            | Zone write plugging plug and unplug events.             |
+| disk_zone_wplug_add_bio            | Add a bio to a zone write plug.                         |
 
 Interactive trace example: `perf trace -a -e "block:*"`
 
@@ -504,7 +530,7 @@ Interactive trace example: `perf trace -a -e "block:*"`
 
 [blktrace git repository](https://git.kernel.org/pub/scm/linux/kernel/git/axboe/blktrace.git)
 
-blktrace tool is commonly tool for tracing block I/O. Under the hood, it uses
+blktrace is a commonly used tool for tracing block I/O. Under the hood, it uses
 the static tracepoints.
 
 Try for example: `blktrace /dev/sda -o - | blkparse -i -` (or `btrace /dev/sda`
@@ -532,7 +558,7 @@ Some documentation/presentations:
 
 ## lsblk
 
-`lsblk` gives information about block devices in system.
+`lsblk` gives information about block devices in the system.
 
 Example from server with HDD (`sda`) and SSD (`sdb`):
 ```
@@ -637,7 +663,7 @@ Tracepoints defined in
 | wbt_step   | Trace wb event step.      |
 | wbt_timer  | Trace wb timer event.     |
 
-# The end
+## The end
 
 That's it!
 
