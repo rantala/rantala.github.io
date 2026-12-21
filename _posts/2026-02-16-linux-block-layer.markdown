@@ -9,6 +9,9 @@ This post collects various useful docs and tools related to the Linux block laye
 
 *Updated 2026-11-29: fixed kernel documentation links and typos, and added notes on `/proc/diskstats` field counts, QEMU `aio=io_uring`, BCC `libbpf-tools` / extra block tools, and `bpftrace` block I/O tools.*
 
+*Updated 2026-12-21: added a note on [`iostat` disk utilization](#sar-iostat)
+and added `block_rq_tag_wait` to the [tracepoint table](#block-layer-static-tracepoints).*
+
 ## Linux Storage Stack Diagram
 
 [Linux Storage Stack Diagram](https://www.thomas-krenn.com/en/wiki/Linux_Storage_Stack_Diagram)
@@ -62,10 +65,12 @@ $ cat /proc/diskstats
   11       0 sr0 49 0 356 27 0 0 0 0 0 35 1 0 0 0 0
 ```
 
-Both files provide the same statistics (14 fields on older kernels, 18 fields in
-Linux 4.18+ with discard stats, and 20 fields in Linux 5.5+ with flush stats —
-the example above is from a 4.18–5.4 kernel, while the examples below use all 20
-fields). See kernel documentation for details:
+Both files provide the same statistics. `/proc/diskstats` adds three fields
+at the beginning of each line (major number, minor number and device name).
+That gives 14 fields in `/proc/diskstats` on older kernels, 18 in Linux 4.18+
+with discard stats, and 20 in Linux 5.5+ with flush stats. The example above
+is from a 4.18–5.4 kernel, while the examples below use all 20 fields.
+See kernel documentation for details:
 
 * [Documentation/ABI/testing/procfs-diskstats](https://www.kernel.org/doc/Documentation/ABI/testing/procfs-diskstats)
 * [Documentation/ABI/stable/sysfs-block](https://www.kernel.org/doc/Documentation/ABI/stable/sysfs-block)
@@ -156,6 +161,13 @@ Average:     dev253-0    151.34    776.87    575.50      8.94     35.24    232.8
 Use `sar -dp <interval> [<count>]` to run it and report current values.
 
 `iostat` can show some more I/O information, try for example: `iostat -xz 1`
+
+How can `iostat -xp 1` show 100% utilization for a partition and only 72.20%
+for the whole disk? That's the example in
+[`block: propagate in_flight to whole disk on partition I/O`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=5bdb8ec58b54b0e86672ba1991087611c7e52de5).
+The kernel counted I/O in flight on the partition but missed it on the
+whole disk, so it could undercount the disk's busy time (`io_ticks`).
+Linux v7.2 fixed this.
 
 See the manual pages for documentation of the outputs:
 [sar](https://man7.org/linux/man-pages/man1/sar.1.html),
@@ -494,7 +506,7 @@ Block layer static tracepoints
 can be listed with `perf list block:*` command, and they are defined in
 [include/trace/events/block.h](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/include/trace/events/block.h).
 
-Summary of available block layer tracepoints (2026-02-16):
+Summary of available block layer tracepoints (Linux v7.4):
 
 | Tracepoint            | Short&nbsp;description&nbsp;from&nbsp;kernel&nbsp;header&nbsp;file   |
 | :---------------------| :------------------------------------------------------------------- |
@@ -515,6 +527,7 @@ Summary of available block layer tracepoints (2026-02-16):
 | block_rq_merge        | Merge request with another one in the elevator.                      |
 | block_rq_remap        | Map request for a block operation request.                           |
 | block_rq_requeue      | Place block IO request back on a queue.                              |
+| block_rq_tag_wait     | A request is waiting for a free tag (since v7.2).                   |
 | block_split           | Split a single bio struct into two bio structs.                      |
 | block_touch_buffer    | Mark a buffer accessed.                                              |
 | block_unplug          | Release of operations requests in request queue.                     |
