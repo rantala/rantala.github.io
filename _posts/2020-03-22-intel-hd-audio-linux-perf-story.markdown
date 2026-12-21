@@ -26,6 +26,9 @@ MiB Swap:   8032.0 total,   8032.0 free,      0.0 used.  19462.6 avail Mem
 Quite high CPU usage of `chrome` and `pulseaudio`, considering that the meeting
 is still fully idle and all microphones muted!
 
+*[Update](#update-fixed-in-linux-v516): Linux v5.16, released on January 9,
+2022, fixed the busy wait described below.*
+
 ## chrome
 
 It's the Google Chrome browser, version 80.
@@ -290,7 +293,7 @@ the kernel, and ends up calling `azx_get_pos_skl`:
 So we see that in the C code we have `udelay(20)`, and based on the ftrace
 output this results to `__const_udelay()` function call, which then calls
 `delay_tsc()`. According to the trace, `delay_tsc` call took `20.311 us`, so it
-was really sleeping just a little over 20 &micro;seconds.
+was busy-waiting for just a little over 20 &micro;seconds.
 
 
 
@@ -670,3 +673,20 @@ parm:   single_cmd:Use single command to communicate with codecs
 parm:   enable_msi:Enable Message Signaled Interrupt (MSI) (bint)
 [...]
 ```
+
+## Update: Fixed in Linux v5.16
+
+So what happened to that `udelay(20)`? Takashi Iwai
+[removed it from `azx_get_pos_skl()`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=46243b85b0ec5d2cee7545e5ce18c015ce91957e).
+The HD Audio driver can already defer processing an interrupt that arrives
+too early. With an extra check that the hardware has reached the end of
+the audio period, there's no need to wait 20 &micro;s every time
+PulseAudio asks for the capture position.
+
+The [very next commit](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=c4ca3871e21fa085096316f5f8d9975cf3dfde1d)
+removed `azx_get_pos_skl()` altogether. The driver went back to reading the
+position buffer for both playback and capture on Skylake and later chips.
+
+Both changes shipped in [Linux v5.16](https://lwn.net/Articles/880774/),
+released on January 9, 2022. On kernels with these fixes, you don't need
+the `position_fix=1` workaround above to avoid this busy wait.
