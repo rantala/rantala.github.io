@@ -2,19 +2,107 @@
   Overrides minima 2.5's include of the same name, which still loads the retired
   Universal Analytics script. minima's head.html includes this file only in
   production builds, and only when google_analytics is set in _config.yml.
+
+  Nothing is requested from Google until the visitor accepts in the banner. The
+  choice is kept in localStorage and can be changed from the footer link.
 {%- endcomment -%}
+<style>
+.cookie-banner { position: fixed; bottom: 0; left: 0; right: 0; z-index: 10; padding: 15px; background: #fdfdfd; border-top: 1px solid #e8e8e8; box-shadow: 0 -2px 8px rgba(0,0,0,.1); text-align: center; }
+.cookie-banner p { margin: 0 0 10px; }
+.cookie-banner button { margin: 0 5px; padding: 8px 20px; font: inherit; color: #111; background: #fff; border: 1px solid #828282; border-radius: 4px; cursor: pointer; }
+.cookie-banner button:hover { background: #eee; }
+.cookie-settings { padding: 0; font: inherit; color: #2a7ae2; background: none; border: 0; cursor: pointer; }
+.cookie-settings:hover { text-decoration: underline; }
+</style>
 <script>
 if(!(window.doNotTrack === "1" || navigator.doNotTrack === "1" || navigator.doNotTrack === "yes" || navigator.msDoNotTrack === "1")) {
-  (function() {
-    var s = document.createElement('script');
-    s.async = true;
-    s.src = 'https://www.googletagmanager.com/gtag/js?id={{ site.google_analytics }}';
-    document.head.appendChild(s);
-  })();
-
   window.dataLayer = window.dataLayer || [];
   function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-  gtag('config', '{{ site.google_analytics }}');
+
+  (function() {
+    var id = '{{ site.google_analytics }}';
+    var key = 'analytics-consent';
+    var loaded = false;
+    var banner = null;
+
+    function getChoice() {
+      try { return localStorage.getItem(key); } catch (e) { return null; }
+    }
+
+    function setChoice(choice) {
+      try { localStorage.setItem(key, choice); } catch (e) {}
+    }
+
+    function load() {
+      if (loaded) return;
+      loaded = true;
+      var s = document.createElement('script');
+      s.async = true;
+      s.src = 'https://www.googletagmanager.com/gtag/js?id=' + id;
+      document.head.appendChild(s);
+      gtag('js', new Date());
+      gtag('config', id);
+    }
+
+    // Google may have set its cookies on the host or any parent domain.
+    function deleteCookies() {
+      document.cookie.split(';').forEach(function(cookie) {
+        var name = cookie.split('=')[0].trim();
+        if (!/^_ga(_|$)/.test(name)) return;
+        var expired = name + '=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+        document.cookie = expired;
+        var parts = location.hostname.split('.');
+        for (; parts.length > 1; parts.shift())
+          document.cookie = expired + '; domain=' + parts.join('.');
+      });
+    }
+
+    function choose(choice) {
+      setChoice(choice);
+      banner.remove();
+      banner = null;
+      window['ga-disable-' + id] = choice !== 'granted';
+      if (choice === 'granted') load();
+      else deleteCookies();
+    }
+
+    function button(text, onclick) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = text;
+      b.onclick = onclick;
+      return b;
+    }
+
+    function showBanner() {
+      if (banner) return;
+      banner = document.createElement('div');
+      banner.className = 'cookie-banner';
+      banner.setAttribute('role', 'region');
+      banner.setAttribute('aria-label', 'Cookie consent');
+      var p = document.createElement('p');
+      p.textContent = 'This site would like to use Google Analytics cookies to measure visits. Data is sent to Google only if you accept.';
+      banner.appendChild(p);
+      banner.appendChild(button('Decline', function() { choose('denied'); }));
+      banner.appendChild(button('Accept', function() { choose('granted'); }));
+      document.body.appendChild(banner);
+    }
+
+    var saved = getChoice();
+    if (saved === 'granted') load();
+
+    document.addEventListener('DOMContentLoaded', function() {
+      var footer = document.querySelector('.site-footer .wrapper');
+      if (footer) {
+        var settings = button('Cookie settings', function() {
+          showBanner();
+          banner.querySelector('button').focus();
+        });
+        settings.className = 'cookie-settings';
+        footer.appendChild(settings);
+      }
+      if (saved !== 'granted' && saved !== 'denied') showBanner();
+    });
+  })();
 }
 </script>
