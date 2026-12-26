@@ -6,8 +6,8 @@ description: "Intel HD Audio Linux Perf Story"
 ---
 
 While waiting for a Webex video meeting to begin, the fans on my laptop started
-spinning, so fired up `top` to see how much CPU these kind of browser based
-video meetings are burning:
+spinning, so I fired up `top` to see how much CPU this kind of browser based
+video meeting is burning:
 ```
 Tasks: 373 total,   1 running, 372 sleeping,   0 stopped,   0 zombie
 %Cpu(s): 10.2 us,  2.6 sy,  0.0 ni, 85.4 id,  0.1 wa,  1.4 hi,  0.3 si,  0.0 st
@@ -131,7 +131,7 @@ $ sudo perf trace -t 2665 -s -- sleep 10
 
 ```
 
-So the thread is doing thousands of syscall per second, and most of it's CPU
+So the thread is doing thousands of syscalls per second, and most of its CPU
 time is spent in the kernel. We ought to generate a [flame
 graph](http://www.brendangregg.com/flamegraphs.html) to better understand
 what's happening here, but for now let's move on.
@@ -206,7 +206,7 @@ This provides some explanation to the `perf top` results: when in playback mode
 
 But when capturing audio (`alsa-source` thread), the kernel has to
 `udelay(20)`, ie. twiddle thumbs for 20 &micro;seconds before being able to
-proceed. As it's a "delay" and not a "sleep", it can cause the CPU to to be
+proceed. As it's a "delay" and not a "sleep", it can cause the CPU to be
 effectively "stuck", not being able to execute other kernel code (except
 interrupts) or user space programs...? While sleeping, the CPU would be
 explicitly free to execute other code.
@@ -218,7 +218,7 @@ to another blog post.
 *[Based on the code comments, this function is used on `SKL+`: Skylake
 (microarchitecture) and later. And what's my CPU?  `lscpu` says `Intel Core
 i7-6820HQ`. Quick internet search confirms it's indeed
-[Skylake](https://ark.intel.com/content/www/us/en/ark/products/88970/intel-core-i7-6820hq-processor-8m-cache-up-to-3-60-ghz.html).]*
+[Skylake](https://www.intel.com/content/www/us/en/products/sku/88970/intel-core-i76820hq-processor-8m-cache-up-to-3-60-ghz/specifications.html).]*
 
 
 ## ftrace
@@ -291,7 +291,7 @@ the kernel, and ends up calling `azx_get_pos_skl`:
 ```
 
 So we see that in the C code we have `udelay(20)`, and based on the ftrace
-output this results to `__const_udelay()` function call, which then calls
+output this results in a `__const_udelay()` function call, which then calls
 `delay_tsc()`. According to the trace, `delay_tsc` call took `20.311 us`, so it
 was busy-waiting for just a little over 20 &micro;seconds.
 
@@ -299,7 +299,7 @@ was busy-waiting for just a little over 20 &micro;seconds.
 
 ## Digging Kernel Git History
 
-Let's dig the kernel git history, to find clues why the `udelay` call was
+Let's dig into the kernel git history, to find clues why the `udelay` call was
 added. The function was added in 2017 in commit [`ALSA: hda - Improved
 position reporting on
 SKL+`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=f87e7f25893d7db4da465c6b50882197e518d4af):
@@ -345,7 +345,7 @@ comment, explaining why the delay is 20
 
 ## pulseaudio utils
 
-I want to learn little bit more about Pulseaudio. It would be nice to be able
+I want to learn a little bit more about Pulseaudio. It would be nice to be able
 to record audio from the command line without involving the web browser. As
 Pulseaudio is established open source software, I'd expect that it has some
 reasonable tooling available, for example for audio playback and recording, and
@@ -431,8 +431,8 @@ and some explanation for the high latency we see with the default settings:
 ```
 
 
-Quick experiment with the `--latency-msec` flag shows that indeed there's large
-effect on CPU usages. Here's a summary of 10 second average CPU%
+Quick experiment with the `--latency-msec` flag shows that indeed there's a large
+effect on CPU usage. Here's a summary of 10 second average CPU%
 for the pulseaudio process, and the `alsa-source` thread:
 
 | `parec --latency-msec` | alsa-source thread CPU % | total process CPU % |
@@ -444,14 +444,16 @@ for the pulseaudio process, and the `alsa-source` thread:
 
 ## usleep_range
 
-Based on ["timers-howto" kernel
-documentation](https://www.kernel.org/doc/html/latest/timers/timers-howto.html)
-(written ~2010) `udelay` is generally good for "a few" &micro;seconds -- 10
+Based on the ["timers-howto" kernel
+documentation](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/Documentation/timers/timers-howto.rst?h=v5.5)
+(written ~2010, since replaced by
+["Delay and sleep mechanisms"](https://docs.kernel.org/timers/delay_sleep_functions.html))
+`udelay` is generally good for "a few" &micro;seconds -- 10
 &micro;seconds or more could use `usleep_range`.
 
 Let's experiment what happens, if we modify the kernel and replace the
 `udelay()` call with `usleep_range()`. The required kernel code change is
-simple, and in theory should result to the process sleeping for 20-30
+simple, and in theory should result in the process sleeping for 20-30
 &micro;seconds:
 {% highlight diff %}
 diff --git a/sound/pci/hda/hda_intel.c b/sound/pci/hda/hda_intel.c
@@ -471,7 +473,7 @@ index 92a042e34d3e5..aa6d2285be1c7 100644
 
 After compiling and installing the patched kernel, and booting into it, let's
 first confirm that the change is in effect. With ftrace we can see that
-`usleep_range` is called, and results to the calling thread being scheduled out
+`usleep_range` is called, and results in the calling thread being scheduled out
 for the duration of the sleep:
 ```
  3)               | do_syscall_64() {
@@ -583,7 +585,7 @@ CPU% is smaller in the kernel I compiled myself vs. the Fedora kernel.
 Perhaps the Fedora kernel gets compiled with additional compiler hardenings, or
 in my kernel some config option change is affecting performance.]*
 
-It's an interesting experiment, but perhaps 20 &micro;seconds is too short time
+It's an interesting experiment, but perhaps 20 &micro;seconds is too short a time
 to run other meaningful work on the CPU. The trace data shows that the original
 20 &micro;second delay doubles into 40 &micro;second sleeps -- the additional
 latency could cause other issues.
@@ -634,7 +636,7 @@ muted in the meeting, and will start it again after unmuting the microphone.
 
 We started from `top` command output, dug deeper into the kernel, and
 discovered an "ugly workaround" in Intel HD Audio drivers that applies to
-recent (Skylake+) systems. We also learned little bit about Pulseaudio, and got
+recent (Skylake+) systems. We also learned a little bit about Pulseaudio, and got
 a chance to experimentally patch the kernel, and use various Linux tracing and
 performance analysis tools.
 

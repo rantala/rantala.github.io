@@ -98,8 +98,8 @@ struct mb_cache_entry {
 ```
 
 Each bucket is a `struct hlist_bl_head`: a singly linked list head whose
-`first` pointer also carries the bucket's bit spinlock in bit 0. Nodes keep `pprev`, the address of the pointer that points
-to them, so an entry can unlink itself without walking the chain:
+`first` pointer also carries the bucket's bit spinlock in bit 0. Nodes keep
+`pprev`, the address of the pointer that points to them, so an entry can unlink itself without walking the chain:
 
 ```c
 struct hlist_bl_head {
@@ -134,6 +134,13 @@ and ext4 converted to the new version
 their own inodes
 ([`dec214d00e0d`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=dec214d00e0d)).
 It needs the `ea_inode` filesystem feature, which is off by default.
+
+**v7.3** fixed an endless loop in the block sharing code
+([`54b6bd40898d`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=54b6bd40898de7906acb2bccc9a96d1b8e6b4323),
+CVE-2026-80808). If a block already had 1,024 references but its cache entry was
+still marked reusable, which a corrupted filesystem can cause, a write kept
+picking the same entry forever. The fix was also backported to stable kernels,
+including v7.2.1, v7.1.11, v6.18.47, and v6.12.106.
 
 ## Pathological Case: Unshared Identical Blocks
 
