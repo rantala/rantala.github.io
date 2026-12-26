@@ -6,16 +6,19 @@ description: "Using bpftrace to trace strncpy() null-padding"
 ---
 
 The `strncpy()` function has a well-known performance gotcha: when the source
-string is shorter than the buffer size, it zero-pads the entire destination
-buffer for all remaining bytes:
+string is shorter than the buffer size, it zero-pads all the remaining bytes of
+the destination buffer:
 ```c
 char buf[4096];
-strncpy(buf, short_string, sizeof(buf));  // Will zero-fill 4KB
+strncpy(buf, short_string, sizeof(buf));  // Will zero-fill ~4KB
 ```
 
 Even if `short_string` is only 5 bytes, `strncpy()` will write zeros to all
 remaining 4091 bytes. This can be a significant performance issue, especially
 in hot code paths or with large buffers.
+
+*[Update](#update-strncpy-removed-from-the-linux-kernel): Linux v7.2, released
+on August 16, 2026, removed `strncpy()` from the kernel.*
 
 ## Tracing `strncpy` with bpftrace
 
@@ -104,7 +107,7 @@ uprobe:libc:__strncpy_avx2 {
 To test it you need:
 - Linux system with eBPF support
 - [bpftrace](https://github.com/bpftrace/bpftrace) installed
-  (tested with bpftrace version v0.24.2)
+  (tested with bpftrace versions v0.24.2 and v0.27.1)
 - Root privileges (required for bpftrace)
 
 The script monitors all `strncpy()` calls system-wide and prints information
@@ -130,7 +133,7 @@ Output fields:
 There was relatively poor performance in `pgrep` from procps-ng v3.3.16
 (released 8 Dec 2019).
 
-Our bpftrace scripts reveals it's zero-padding a 2MB buffer repeatedly:
+Our bpftrace script reveals it's zero-padding a 2MB buffer repeatedly:
 ```
 [...]
 pgrep pid=52573 dst=0x7f22efbfd010 src=0x7ffc8496c768 n=2097151 srclen=25 padding=2097126
@@ -168,6 +171,20 @@ real    0m0,054s
 user    0m0,010s
 sys     0m0,044s
 ```
+
+## Update: `strncpy()` removed from the Linux kernel
+{: #update-strncpy-removed-from-the-linux-kernel}
+
+The kernel had its own `strncpy()`, with the same padding behavior. Linux v7.2
+[removed it](https://github.com/torvalds/linux/commit/1a3746ccbb0a97bed3c06ccde6b880013b1dddc1)
+after six years of converting callers, 362 commits in total. The
+[kernel documentation](https://docs.kernel.org/process/deprecated.html#strncpy)
+calls the unconditional padding "a needless performance penalty" for callers
+that only need a NUL-terminated string, and lists the replacements:
+`strscpy()` when no padding is needed, and `strscpy_pad()` when it is.
+
+This only affects kernel code. The libc `strncpy()` traced in this post is
+unchanged.
 
 ## Links
 

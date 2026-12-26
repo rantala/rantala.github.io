@@ -98,8 +98,8 @@ struct mb_cache_entry {
 ```
 
 Each bucket is a `struct hlist_bl_head`: a singly linked list head whose
-`first` pointer also carries the bucket's bit spinlock in bit 0. Nodes keep `pprev`, the address of the pointer that points
-to them, so an entry can unlink itself without walking the chain:
+`first` pointer also carries the bucket's bit spinlock in bit 0. Nodes keep
+`pprev`, the address of the pointer that points to them, so an entry can unlink itself without walking the chain:
 
 ```c
 struct hlist_bl_head {

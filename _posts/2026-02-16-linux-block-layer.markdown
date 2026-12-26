@@ -12,6 +12,8 @@ This post collects various useful docs and tools related to the Linux block laye
 *Updated 2026-12-21: added a note on [`iostat` disk utilization](#sar-iostat)
 and added `block_rq_tag_wait` to the [tracepoint table](#block-layer-static-tracepoints).*
 
+*Updated 2026-12-26: noted that [`WritebackTmp`](#procmeminfo) is always zero since Linux v6.17.*
+
 ## Linux Storage Stack Diagram
 
 [Linux Storage Stack Diagram](https://www.thomas-krenn.com/en/wiki/Linux_Storage_Stack_Diagram)
@@ -215,7 +217,7 @@ in the `diskstats` script output above:
 |-------------|----------------------------------------------------------|
 |       Dirty | Memory which is waiting to get written back to the disk. |
 |   Writeback | Memory which is actively being written back to the disk. |
-|WritebackTmp | Memory used by FUSE for temporary writeback buffers.     |
+|WritebackTmp | Memory used by FUSE for temporary writeback buffers. Always zero since Linux v6.17. |
 
 Check kernel docs: [Documentation/filesystems/proc.rst](https://www.kernel.org/doc/html/latest/filesystems/proc.html)
 

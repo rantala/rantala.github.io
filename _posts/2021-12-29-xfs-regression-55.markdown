@@ -14,7 +14,7 @@ One CI job started failing right after the upgrade with GitLab Runner
 
 Quick Google search revealed similar problems reported by a few other users
 running GitLab CI/CD with Linux v5.5.x (and various reports from Windows and
-MacOS users):
+macOS users):
 [https://gitlab.com/gitlab-org/gitlab-runner/-/issues/3185](https://gitlab.com/gitlab-org/gitlab-runner/-/issues/3185)
 
 [User @Ries reports](https://gitlab.com/gitlab-org/gitlab-runner/-/issues/3185#note_278136191):
@@ -39,8 +39,8 @@ to be able to compare the results.
 Based on the collected data, when `git clean` is processing the particular
 directory, it's calling `getdents` several times, and after each call, it's
 removing all the files that `getdents` returns. The difference between v5.4.x
-and v5.5.x was that the `getdents` syscalls were returning in total one less
-entry in the new kernel. This then caused the directory removal (`rmdir`
+and v5.5.x was that the `getdents` syscalls were returning in total one
+entry fewer in the new kernel. This then caused the directory removal (`rmdir`
 syscall) to fail, as one file was not removed from the directory.
 
 ### getdents syscall
@@ -182,10 +182,10 @@ just when I was writing this blog post:
 
 Thanks, you're very welcome!
 
-‣ There will be occasional regresssions when running distributions like
-Fedora that ships with the latest upstream kernels.
+‣ There will be occasional regressions when running distributions like
+Fedora that ship with the latest upstream kernels.
 
-‣ I could have found the offending commit easier by checking XFS changes between
+‣ I could have found the offending commit more easily by checking XFS changes between
 v5.4 and v5.5, instead of the slow bisection:
 ```
 $ git log --oneline v5.4..v5.5 | grep -i xfs.*getdents
