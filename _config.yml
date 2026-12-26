@@ -21,6 +21,10 @@ description: My untitled blog.
 #twitter_username:
 github_username: rantala
 
+# Google Analytics 4 measurement ID. Remove it to turn off analytics and the
+# cookie consent banner.
+google_analytics: G-RPLSGWXHK5
+
 # Build settings
 markdown: kramdown
 theme: minima
