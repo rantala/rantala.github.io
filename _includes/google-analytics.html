@@ -81,7 +81,7 @@ if(!(window.doNotTrack === "1" || navigator.doNotTrack === "1" || navigator.doNo
       banner.setAttribute('role', 'region');
       banner.setAttribute('aria-label', 'Cookie consent');
       var p = document.createElement('p');
-      p.textContent = 'This site would like to use Google Analytics cookies to measure visits. Data is sent to Google only if you accept.';
+      p.textContent = 'This site uses cookies to analyze traffic. Accept cookies?';
       banner.appendChild(p);
       banner.appendChild(button('Decline', function() { choose('denied'); }));
       banner.appendChild(button('Accept', function() { choose('granted'); }));
