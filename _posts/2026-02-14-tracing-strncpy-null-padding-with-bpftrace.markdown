@@ -176,7 +176,7 @@ sys     0m0,044s
 {: #update-strncpy-removed-from-the-linux-kernel}
 
 The kernel had its own `strncpy()`, with the same padding behavior. Linux v7.2
-[removed it](https://kernel.googlesource.com/pub/scm/linux/kernel/git/torvalds/linux/+/1a3746ccbb0a97bed3c06ccde6b880013b1dddc1)
+[removed it](https://github.com/torvalds/linux/commit/1a3746ccbb0a97bed3c06ccde6b880013b1dddc1)
 after six years of converting callers, 362 commits in total. The
 [kernel documentation](https://docs.kernel.org/process/deprecated.html#strncpy)
 calls the unconditional padding "a needless performance penalty" for callers
