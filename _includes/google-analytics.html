@@ -1,0 +1,20 @@
+{%- comment -%}
+  Overrides minima 2.5's include of the same name, which still loads the retired
+  Universal Analytics script. minima's head.html includes this file only in
+  production builds, and only when google_analytics is set in _config.yml.
+{%- endcomment -%}
+<script>
+if(!(window.doNotTrack === "1" || navigator.doNotTrack === "1" || navigator.doNotTrack === "yes" || navigator.msDoNotTrack === "1")) {
+  (function() {
+    var s = document.createElement('script');
+    s.async = true;
+    s.src = 'https://www.googletagmanager.com/gtag/js?id={{ site.google_analytics }}';
+    document.head.appendChild(s);
+  })();
+
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', '{{ site.google_analytics }}');
+}
+</script>
