@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 226" role="img" aria-labelledby="title description">
+  <title id="title">1,000 Linux clients in nfsd's 16 reclaim buckets</title>
+  <desc id="description">Hashing the first 8 bytes of the name puts all 1,000 clients in bucket 12. The other 15 buckets are empty.</desc>
+  <style>
+    text { font-family: Inter, system-ui, sans-serif; fill: #f0f5ff; }
+    .figure-title { font-size: 26px; font-weight: 750; }
+    .case-title { font-size: 20px; font-weight: 720; }
+    .explanation { font-size: 14px; fill: #c3d0e1; }
+    .n { font-size: 13px; font-weight: 700; text-anchor: middle; }
+    .zero { fill: #7f90a8; font-weight: 400; }
+    .idx { font-size: 12px; fill: #a9bcd6; text-anchor: middle; }
+    .empty { fill: #101b2d; stroke: #435571; }
+    .rose { fill: #6b3548; stroke: #ff9f9e; stroke-width: 2; }
+  </style>
+  <rect x=".5" y=".5" width="919" height="225" rx="22" fill="#101a2c" stroke="#3b4a65"/>
+  <text x="36" y="46" class="figure-title">1,000 Linux clients in 16 buckets</text>
+  <g transform="translate(0 68)">
+    <rect x="28" width="864" height="134" rx="16" fill="#142034" stroke="#855e72"/>
+    <text x="48" y="30" class="case-title">First 8 bytes hashed</text>
+    <text x="872" y="30" class="explanation" text-anchor="end">Every name starts with “Linux NF”, so every client gets bucket 12.</text>
+    <rect x="48.0" y="50" width="47" height="40" rx="7" class="empty"/><text x="71.5" y="75" class="n zero">0</text><text x="71.5" y="112" class="idx">0</text>
+    <rect x="99.8" y="50" width="47" height="40" rx="7" class="empty"/><text x="123.3" y="75" class="n zero">0</text><text x="123.3" y="112" class="idx">1</text>
+    <rect x="151.6" y="50" width="47" height="40" rx="7" class="empty"/><text x="175.1" y="75" class="n zero">0</text><text x="175.1" y="112" class="idx">2</text>
+    <rect x="203.4" y="50" width="47" height="40" rx="7" class="empty"/><text x="226.9" y="75" class="n zero">0</text><text x="226.9" y="112" class="idx">3</text>
+    <rect x="255.2" y="50" width="47" height="40" rx="7" class="empty"/><text x="278.7" y="75" class="n zero">0</text><text x="278.7" y="112" class="idx">4</text>
+    <rect x="307.0" y="50" width="47" height="40" rx="7" class="empty"/><text x="330.5" y="75" class="n zero">0</text><text x="330.5" y="112" class="idx">5</text>
+    <rect x="358.8" y="50" width="47" height="40" rx="7" class="empty"/><text x="382.3" y="75" class="n zero">0</text><text x="382.3" y="112" class="idx">6</text>
+    <rect x="410.6" y="50" width="47" height="40" rx="7" class="empty"/><text x="434.1" y="75" class="n zero">0</text><text x="434.1" y="112" class="idx">7</text>
+    <rect x="462.4" y="50" width="47" height="40" rx="7" class="empty"/><text x="485.9" y="75" class="n zero">0</text><text x="485.9" y="112" class="idx">8</text>
+    <rect x="514.2" y="50" width="47" height="40" rx="7" class="empty"/><text x="537.7" y="75" class="n zero">0</text><text x="537.7" y="112" class="idx">9</text>
+    <rect x="566.0" y="50" width="47" height="40" rx="7" class="empty"/><text x="589.5" y="75" class="n zero">0</text><text x="589.5" y="112" class="idx">10</text>
+    <rect x="617.8" y="50" width="47" height="40" rx="7" class="empty"/><text x="641.3" y="75" class="n zero">0</text><text x="641.3" y="112" class="idx">11</text>
+    <rect x="669.6" y="50" width="47" height="40" rx="7" class="rose"/><text x="693.1" y="75" class="n">1,000</text><text x="693.1" y="112" class="idx">12</text>
+    <rect x="721.4" y="50" width="47" height="40" rx="7" class="empty"/><text x="744.9" y="75" class="n zero">0</text><text x="744.9" y="112" class="idx">13</text>
+    <rect x="773.2" y="50" width="47" height="40" rx="7" class="empty"/><text x="796.7" y="75" class="n zero">0</text><text x="796.7" y="112" class="idx">14</text>
+    <rect x="825.0" y="50" width="47" height="40" rx="7" class="empty"/><text x="848.5" y="75" class="n zero">0</text><text x="848.5" y="112" class="idx">15</text>
+  </g>
+</svg>
